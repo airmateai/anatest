@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peluquería Ana — Madrid</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* ═══════════════ RESET & BASE ═══════════════ */
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --pri:#c084fc;--pri-dark:#7c3aed;--bg:#0a0a0f;--bg2:#13131a;
+  --bg3:#1c1c28;--text:#f1f0f5;--muted:#8b8a9b;--border:rgba(192,132,252,.15);
+}
+body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* ═══════════════ WEB PÚBLICA ═══════════════ */
+#web-publica{display:block;}
+
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  padding:18px 40px;display:flex;align-items:center;justify-content:space-between;
+  background:rgba(10,10,15,.85);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+}
+.nav-logo{font-size:22px;font-weight:800;color:var(--pri);}
+.nav-links{display:flex;gap:28px;}
+.nav-links a{color:var(--muted);text-decoration:none;font-size:14px;transition:color .2s;}
+.nav-links a:hover{color:var(--text);}
+
+.hero{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  text-align:center;padding:100px 20px 60px;
+  background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(124,58,237,.18) 0%,transparent 70%);
+}
+.hero h1{font-size:clamp(36px,6vw,72px);font-weight:900;line-height:1.1;margin-bottom:20px;}
+.hero h1 span{color:var(--pri);}
+.hero p{font-size:18px;color:var(--muted);max-width:500px;margin:0 auto 36px;}
+.btn-pri{
+  display:inline-block;padding:14px 32px;background:var(--pri-dark);
+  color:#fff;border-radius:12px;font-weight:700;font-size:15px;
+  text-decoration:none;border:none;cursor:pointer;
+  transition:transform .2s,box-shadow .2s;
+}
+.btn-pri:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(124,58,237,.4);}
+
+.section{padding:80px 40px;max-width:1000px;margin:0 auto;}
+.section-title{font-size:32px;font-weight:800;margin-bottom:10px;}
+.section-sub{color:var(--muted);margin-bottom:40px;}
+
+.servicios-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;}
+.servicio-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:16px;
+  padding:24px;transition:border-color .2s;
+}
+.servicio-card:hover{border-color:var(--pri);}
+.servicio-card h3{font-size:17px;font-weight:700;margin-bottom:6px;}
+.servicio-card .dur{font-size:12px;color:var(--muted);margin-bottom:12px;}
+.servicio-card .precio{font-size:22px;font-weight:800;color:var(--pri);}
+
+.horario-box{
+  background:var(--bg2);border:1px solid var(--border);border-radius:16px;
+  padding:32px;display:grid;grid-template-columns:1fr 1fr;gap:12px;
+}
+.horario-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);}
+.horario-row:last-child{border-bottom:none;}
+.horario-dia{font-weight:600;}
+.horario-hrs{color:var(--muted);}
+
+footer{text-align:center;padding:40px;color:var(--muted);font-size:13px;border-top:1px solid var(--border);}
+
+/* ═══════════════ CHAT AGENTE ═══════════════ */
+#chat-btn{
+  position:fixed;bottom:24px;right:24px;z-index:1000;
+  width:56px;height:56px;border-radius:50%;
+  background:var(--pri-dark);border:none;cursor:pointer;
+  box-shadow:0 4px 20px rgba(124,58,237,.5);
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .2s;
+}
+#chat-btn:hover{transform:scale(1.1);}
+#chat-btn svg{width:24px;height:24px;fill:#fff;}
+
+#chat-window{
+  position:fixed;bottom:90px;right:24px;z-index:1000;
+  width:340px;height:480px;border-radius:20px;
+  background:var(--bg2);border:1px solid var(--border);
+  box-shadow:0 20px 60px rgba(0,0,0,.6);
+  display:none;flex-direction:column;overflow:hidden;
+}
+#chat-window.open{display:flex;}
+.chat-head{
+  padding:16px 18px;background:var(--pri-dark);
+  display:flex;align-items:center;gap:10px;
+}
+.chat-avatar{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.2);
+  display:flex;align-items:center;justify-content:center;font-size:18px;}
+.chat-name{font-weight:700;font-size:14px;}
+.chat-status{font-size:11px;opacity:.7;}
+.chat-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;}
+.msg{max-width:80%;padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.5;}
+.msg.bot{background:var(--bg3);color:var(--text);align-self:flex-start;border-bottom-left-radius:4px;}
+.msg.user{background:var(--pri-dark);color:#fff;align-self:flex-end;border-bottom-right-radius:4px;}
+.msg.typing{opacity:.6;}
+.chat-input-row{padding:12px;border-top:1px solid var(--border);display:flex;gap:8px;}
+#chat-input{
+  flex:1;padding:10px 14px;border-radius:10px;border:1px solid var(--border);
+  background:var(--bg3);color:var(--text);font-size:13px;outline:none;
+}
+#chat-send{
+  padding:10px 16px;background:var(--pri-dark);border:none;border-radius:10px;
+  color:#fff;font-weight:700;cursor:pointer;font-size:13px;
+}
+/* Formulario de reserva */
+#booking-form{
+  display:none;padding:14px;border-top:1px solid var(--border);
+  flex-direction:column;gap:8px;
+}
+#booking-form select, #booking-form input{
+  width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border);
+  background:var(--bg3);color:var(--text);font-size:13px;outline:none;
+}
+#booking-form select option{background:var(--bg3);}
+.booking-row{display:flex;gap:8px;}
+.booking-row input{flex:1;}
+.btn-booking{
+  padding:10px;background:var(--pri-dark);border:none;border-radius:8px;
+  color:#fff;font-weight:700;font-size:13px;cursor:pointer;
+}
+.btn-booking-cancel{
+  padding:10px;background:transparent;border:1px solid var(--border);border-radius:8px;
+  color:var(--muted);font-size:13px;cursor:pointer;
+}
+
+/* Calendario simple */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;}
+.cal-head{text-align:center;font-size:11px;color:var(--muted);font-weight:700;padding:4px;}
+.cal-day{
+  min-height:64px;background:var(--bg2);border:1px solid var(--border);
+  border-radius:8px;padding:6px;font-size:11px;cursor:pointer;
+  transition:border-color .2s;
+}
+.cal-day:hover{border-color:var(--pri);}
+.cal-day.today{border-color:var(--pri);background:rgba(192,132,252,.08);}
+.cal-day.other-month{opacity:.3;}
+.cal-day-num{font-weight:700;margin-bottom:4px;}
+.cal-appt{
+  background:var(--pri-dark);color:#fff;border-radius:4px;
+  padding:2px 4px;font-size:10px;margin-bottom:2px;white-space:nowrap;overflow:hidden;
+}
+.cal-appt.pending{background:rgba(251,191,36,.7);}
+.cal-appt.cancelled{background:rgba(248,113,113,.5);}
+.cal-nav{display:flex;align-items:center;gap:16px;margin-bottom:16px;}
+.cal-nav button{
+  padding:6px 14px;border-radius:8px;border:1px solid var(--border);
+  background:var(--bg2);color:var(--text);cursor:pointer;font-size:13px;
+}
+.cal-nav h3{font-size:16px;font-weight:700;}
+
+/* Clientes */
+.clientes-table{width:100%;border-collapse:collapse;}
+.clientes-table th{text-align:left;padding:10px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border);}
+.clientes-table td{padding:12px 14px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.04);}
+.clientes-table tr:hover td{background:var(--bg2);}
+
+/* Empty state */
+.empty{text-align:center;padding:60px 20px;color:var(--muted);}
+.empty .icon{font-size:48px;margin-bottom:12px;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ WEB PÚBLICA ═══════════════ -->
+<div id="web-publica">
+
+<nav>
+  <div class="nav-logo">✂ Ana</div>
+  <div class="nav-links">
+    <a href="#servicios">Servicios</a>
+    <a href="#horario">Horario</a>
+    <a href="#contacto">Contacto</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <div>
+    <h1>Tu mejor versión<br>empieza <span>aquí</span></h1>
+    <p>Peluquería profesional en el centro de Madrid. Cortes, color y tratamientos con más de 10 años de experiencia.</p>
+    <button class="btn-pri" onclick="abrirChat()">Pedir cita ahora</button>
+  </div>
+</section>
+
+<section class="section" id="servicios">
+  <div class="section-title">Servicios</div>
+  <div class="section-sub">Todo lo que necesitas en un solo sitio</div>
+  <div class="servicios-grid">
+    <div class="servicio-card">
+      <h3>Corte de pelo</h3>
+      <div class="dur">⏱ 30 min</div>
+      <div class="precio">15€</div>
+    </div>
+    <div class="servicio-card">
+      <h3>Corte + barba</h3>
+      <div class="dur">⏱ 45 min</div>
+      <div class="precio">22€</div>
+    </div>
+    <div class="servicio-card">
+      <h3>Tinte completo</h3>
+      <div class="dur">⏱ 90 min</div>
+      <div class="precio">55€</div>
+    </div>
+    <div class="servicio-card">
+      <h3>Mechas</h3>
+      <div class="dur">⏱ 120 min</div>
+      <div class="precio">75€</div>
+    </div>
+    <div class="servicio-card">
+      <h3>Tratamiento keratina</h3>
+      <div class="dur">⏱ 90 min</div>
+      <div class="precio">65€</div>
+    </div>
+    <div class="servicio-card">
+      <h3>Peinado</h3>
+      <div class="dur">⏱ 30 min</div>
+      <div class="precio">20€</div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="horario">
+  <div class="section-title">Horario</div>
+  <div class="section-sub">Abierto de lunes a sábado</div>
+  <div class="horario-box">
+    <div class="horario-row"><span class="horario-dia">Lunes — Viernes</span><span class="horario-hrs">09:00 – 14:00 / 16:00 – 20:00</span></div>
+    <div class="horario-row"><span class="horario-dia">Sábado</span><span class="horario-hrs">09:00 – 14:00</span></div>
+    <div class="horario-row"><span class="horario-dia">Domingo</span><span class="horario-hrs">Cerrado</span></div>
+  </div>
+</section>
+
+<footer id="contacto">
+  <p>📍 Calle Mayor 12, Madrid &nbsp;·&nbsp; 📞 612 345 678 &nbsp;·&nbsp; ✉ ana@peluqueria-ana.es</p>
+  <p style="margin-top:8px;font-size:11px;">© 2026 Peluquería Ana · Powered by Airmate</p>
+</footer>
+
+</div><!-- fin web-publica -->
+
+
+
+
+<!-- ═══════════════ CHAT AGENTE ═══════════════ -->
+<button id="chat-btn" onclick="toggleChat()">
+  <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+</button>
+
+<div id="chat-window">
+  <div class="chat-head">
+    <div class="chat-avatar">✂</div>
+    <div>
+      <div class="chat-name">Sara · Peluquería Ana</div>
+      <div class="chat-status">En línea ahora</div>
+    </div>
+  </div>
+  <div class="chat-msgs" id="chat-msgs"></div>
+  <div style="padding:8px 12px 0;border-top:1px solid var(--border);">
+    <button onclick="mostrarFormReserva()" style="width:100%;padding:8px;background:rgba(192,132,252,.12);border:1px solid var(--pri);border-radius:8px;color:var(--pri);font-size:12px;font-weight:700;cursor:pointer;">
+      📅 Solicitar cita directamente
+    </button>
+  </div>
+  <div class="chat-input-row">
+    <input id="chat-input" placeholder="Escribe tu mensaje..." onkeydown="if(event.key==='Enter')sendMsg()">
+    <button id="chat-send" onclick="sendMsg()">Enviar</button>
+  </div>
+  <div id="booking-form">
+    <div style="font-size:12px;font-weight:700;color:var(--pri);margin-bottom:4px;">📅 Solicitar cita</div>
+    <select id="bf-servicio">
+      <option value="">Elige un servicio...</option>
+      <option value="Corte de pelo|30|15">Corte de pelo — 30min · 15€</option>
+      <option value="Corte + barba|45|22">Corte + barba — 45min · 22€</option>
+      <option value="Tinte completo|90|55">Tinte completo — 90min · 55€</option>
+      <option value="Mechas|120|75">Mechas — 120min · 75€</option>
+      <option value="Tratamiento keratina|90|65">Tratamiento keratina — 90min · 65€</option>
+      <option value="Peinado|30|20">Peinado — 30min · 20€</option>
+    </select>
+    <div class="booking-row">
+      <input id="bf-nombre" placeholder="Tu nombre">
+      <input id="bf-tel" placeholder="Teléfono" type="tel">
+    </div>
+    <input id="bf-nota" placeholder="Día y hora preferida (ej: martes por la tarde)">
+    <div class="booking-row">
+      <button class="btn-booking" onclick="enviarSolicitud()">Enviar solicitud</button>
+      <button class="btn-booking-cancel" onclick="ocultarFormReserva()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+/* ═══════════════ CONFIG ═══════════════ */
+const BIZ_SLUG    = 'peluqueria-ana';
+const BIZ_NAME    = 'Peluquería Ana';
+const WHATSAPP    = '34612345678';
+const PROXY_URL   = 'https://bot-airmate-1.vercel.app/api/chat';
+
+const SB_URL  = 'https://vjofxmfwdybktpwiuanc.supabase.co';
+const SB_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqb2Z4bWZ3ZHlia3Rwd2l1YW5jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ0NzU5NDYsImV4cCI6MjA5MDA1MTk0Nn0.ixU-33c0FEkO7F5xjWb3YHkvj_pQuR0gsJETrGA8ZTE';
+const _SBc = supabase.createClient(SB_URL, SB_KEY);
+
+const SERVICIOS = [
+  {name:'Corte de pelo',    duration:30,  price:15},
+  {name:'Corte + barba',    duration:45,  price:22},
+  {name:'Tinte completo',   duration:90,  price:55},
+  {name:'Mechas',           duration:120, price:75},
+  {name:'Tratamiento keratina', duration:90, price:65},
+  {name:'Peinado',          duration:30,  price:20},
+];
+
+const SYSTEM_PROMPT = `Eres Sara, la asistente comercial de Peluquería Ana en Madrid.
+Tu objetivo es reservar citas. No eres un chatbot informativo — eres una vendedora.
+
+SERVICIOS:
+- Corte de pelo: 30 min, 15€
+- Corte + barba: 45 min, 22€
+- Tinte completo: 90 min, 55€
+- Mechas: 120 min, 75€
+- Tratamiento keratina: 90 min, 65€
+- Peinado: 30 min, 20€
+
+HORARIO: Lunes-Viernes 9:00-14:00 y 16:00-20:00. Sábado 9:00-14:00. Domingo cerrado.
+OFERTA: 10% descuento en la primera visita.
+
+CÓMO ACTÚAS:
+1. Saluda brevemente y pregunta qué busca
+2. Recomienda el servicio adecuado con una razón concreta
+3. Cuando muestre interés en venir, ve directo: "¿Te viene bien esta semana?"
+4. Pide nombre y teléfono para registrar la solicitud
+5. Confirma con: "Tu solicitud está registrada. Te llamaremos para confirmar la cita. ¿El teléfono [número] es correcto?"
+6. Si duda o necesita más info: "Te lo explico mejor por WhatsApp" y da https://wa.me/34612345678
+
+NUNCA inventes horarios. NUNCA termines sin proponer acción.
+Cuando tengas nombre, teléfono y servicio, responde con este JSON al final de tu mensaje:
+##RESERVA##{"nombre":"...","telefono":"...","servicio":"...","horario_preferido":"..."}##`;
+
+/* ═══════════════ CHAT ═══════════════ */
+let chatHistory = [];
+let chatOpen = false;
+let reservaCapturada = false;
+let leadData = { nombre:null, telefono:null, servicio:null, horario:null };
+
+function toggleChat(){ chatOpen=!chatOpen; document.getElementById('chat-window').classList.toggle('open',chatOpen); if(chatOpen&&chatHistory.length===0) botWelcome(); }
+function abrirChat(){ chatOpen=true; document.getElementById('chat-window').classList.add('open'); if(chatHistory.length===0) botWelcome(); }
+
+function botWelcome(){
+  addMsg('bot','¡Hola! Soy Sara de Peluquería Ana 👋 ¿En qué puedo ayudarte hoy?');
+}
+
+function addMsg(role, text){
+  const msgs = document.getElementById('chat-msgs');
+  const div = document.createElement('div');
+  div.className = 'msg '+role;
+  div.textContent = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  if(role==='bot') chatHistory.push({role:'assistant',content:text});
+  if(role==='user') chatHistory.push({role:'user',content:text});
+}
+
+function addTyping(){
+  const msgs = document.getElementById('chat-msgs');
+  const div = document.createElement('div');
+  div.className='msg bot typing'; div.id='typing'; div.textContent='Sara está escribiendo...';
+  msgs.appendChild(div); msgs.scrollTop=msgs.scrollHeight;
+}
+function removeTyping(){ const t=document.getElementById('typing'); if(t)t.remove(); }
+
+async function sendMsg(){
+  const inp = document.getElementById('chat-input');
+  const text = inp.value.trim();
+  if(!text) return;
+  inp.value='';
+  addMsg('user', text);
+  addTyping();
+
+  // Extraer datos del usuario del mensaje para detectar nombre/teléfono
+  extraerLeadData(text);
+
+  try {
+    const res = await fetch(PROXY_URL, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        system_prompt: SYSTEM_PROMPT,
+        messages: chatHistory.slice(-10)
+      })
+    });
+    const data = await res.json();
+    removeTyping();
+    let reply = data.reply || 'Lo siento, hubo un error.';
+
+    // Extraer también datos que mencione el bot en su respuesta
+    extraerLeadData(reply);
+
+    // Si ya tenemos nombre + teléfono + servicio y no hemos guardado → guardar
+    if(!reservaCapturada && leadData.nombre && leadData.telefono && leadData.servicio){
+      reservaCapturada = true;
+      guardarSolicitudDirecta();
+    }
+
+    addMsg('bot', reply);
+  } catch(e){
+    removeTyping();
+    addMsg('bot','Lo siento, hubo un problema técnico. Puedes escribirnos por WhatsApp: https://wa.me/'+WHATSAPP);
+  }
+}
+
+function mostrarFormReserva(){
+  document.getElementById('booking-form').style.display='flex';
+  document.querySelector('.chat-input-row').style.display='none';
+}
+function ocultarFormReserva(){
+  document.getElementById('booking-form').style.display='none';
+  document.querySelector('.chat-input-row').style.display='flex';
+}
+
+async function enviarSolicitud(){
+  const svcRaw = document.getElementById('bf-servicio').value;
+  const nombre = document.getElementById('bf-nombre').value.trim();
+  const tel    = document.getElementById('bf-tel').value.trim();
+  const nota   = document.getElementById('bf-nota').value.trim();
+
+  if(!svcRaw){ alert('Elige un servicio'); return; }
+  if(!nombre){ alert('Escribe tu nombre'); return; }
+  if(!tel)   { alert('Escribe tu teléfono'); return; }
+
+  const [svcName, durStr] = svcRaw.split('|');
+  const dur = parseInt(durStr);
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate()+1); tomorrow.setHours(10,0,0,0);
+
+  const btn = document.querySelector('.btn-booking');
+  btn.textContent='Enviando...'; btn.disabled=true;
+
+  const endsAt = new Date(tomorrow.getTime() + dur*60000);
+  const {error} = await _SBc.from('appointments').insert({
+    business_slug: BIZ_SLUG,
+    client_name: nombre,
+    client_phone: tel,
+    service: svcName,
+    duration_minutes: dur,
+    starts_at: tomorrow.toISOString(),
+    ends_at: endsAt.toISOString(),
+    status: 'pending',
+    notes: nota ? 'Horario preferido: '+nota : null
+  });
+
+  if(!error){
+    ocultarFormReserva();
+    addMsg('bot', `✅ Solicitud registrada, ${nombre}. Te llamaremos para confirmar tu cita de ${svcName}. ¿El teléfono ${tel} es correcto?`);
+    ['bf-servicio','bf-nombre','bf-tel','bf-nota'].forEach(id=>document.getElementById(id).value='');
+  } else {
+    addMsg('bot','Error al registrar: '+error.message);
+  }
+  btn.textContent='Enviar solicitud'; btn.disabled=false;
+}
+
+function extraerLeadData(text){
+  const t = text.toLowerCase();
+  // Detectar servicio mencionado
+  if(!leadData.servicio){
+    for(const s of SERVICIOS){
+      if(t.includes(s.name.toLowerCase())){ leadData.servicio=s.name; break; }
+    }
+  }
+  // Detectar teléfono (6xx, 7xx, 9xx — 9 dígitos)
+  if(!leadData.telefono){
+    const m = text.match(/\b[6-9]\d{8}\b/);
+    if(m) leadData.telefono = m[0];
+  }
+  // Detectar nombre — busca patrón "soy [Nombre]" o "me llamo [Nombre]"
+  if(!leadData.nombre){
+    const m = text.match(/(?:soy|me llamo|llamo)\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)/i);
+    if(m) leadData.nombre = m[1];
+  }
+  // Detectar horario preferido
+  if(!leadData.horario){
+    const m = text.match(/(?:el |los |los )?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|ma[ñn]ana|tarde|ma[ñn]ana\s+por|esta semana|\d{1,2}:\d{2})/i);
+    if(m) leadData.horario = m[0];
+  }
+}
+
+async function guardarSolicitudDirecta(){
+  const svc = SERVICIOS.find(s=>s.name===leadData.servicio) || SERVICIOS[0];
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate()+1); tomorrow.setHours(10,0,0,0);
+  const endsAt = new Date(tomorrow.getTime() + svc.duration*60000);
+  await _SBc.from('appointments').insert({
+    business_slug: BIZ_SLUG,
+    client_name: leadData.nombre || 'Cliente',
+    client_phone: leadData.telefono,
+    service: svc.name,
+    duration_minutes: svc.duration,
+    starts_at: tomorrow.toISOString(),
+    ends_at: endsAt.toISOString(),
+    status: 'pending',
+    notes: leadData.horario ? 'Horario preferido: '+leadData.horario : null
+  });
+}
+
+</script>
+
+</body>
+</html>
